@@ -1,0 +1,1073 @@
+%%%%%%%% ICML 2021 EXAMPLE LATEX SUBMISSION FILE %%%%%%%%%%%%%%%%%
+\documentclass{article}
+\usepackage{algorithm2e}
+\usepackage{algorithmic}
+\usepackage{algorithm}
+% Recommended, but optional, packages for hs and better typesetting:
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{appendix}
+% \usepackage{subfigure}
+\usepackage{booktabs} % for professional tables
+\usepackage{hyperref}
+% Attempt to make hyperref and algorithmic work together better:
+\newcommand{\theHalgorithm}{\arabic{algorithm}}
+\usepackage{icml2021}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{multicol}
+\usepackage{multirow}
+\usepackage{subcaption}
+\usepackage[font=scriptsize,labelfont=bf]{caption}
+\usepackage[belowskip=1pt,aboveskip=2pt]{caption}
+
+%\usepackage[table,xcdraw]{xcolor}
+\begin{document}
+\twocolumn[
+\icmltitle{Introduction To Deep Learning
+Assignment 2: Generative Models and Sequence Modeling}
+
+\icmlsetsymbol{equal}{*}
+\begin{icmlauthorlist}
+\icmlauthor{Yanna Smid}{equal,to}
+\icmlauthor{Sherry Usman}{equal,to}
+\icmlauthor{Megan Mirnalini Sundaram R}{equal,to}
+
+\end{icmlauthorlist}
+
+\icmlaffiliation{to}{Leiden University}
+
+% You may provide any keywords that you
+% find helpful for describing your paper; these are used to populate
+% the "keywords" metadata in the PDF but will not be shown in the document
+% \icmlkeywords{Machine Learning, Deep Q-Learning, Experience Replay, Target Network}
+
+\vskip 0.3in
+]
+
+\begin{abstract}
+In this paper, we explore Generative Models such as Generative Adversarial Networks, Convolutional Auto-Encoders and Variational Auto-Encoders on the CAT dataset. After performing an extensive ablation study and comparing the effects of hyper-parameters such as batch size, latent dimensions and number of filters we find the optimal models and interpolate them to generate new diverse images. We find that VAEs have more stable and clearer generational and interpolatory results than GANs but comparable to CAEs. Furthermore, we experiment with Recurrent Neural Networks and their learning capabilities on simple arithmetic equations (such as the '+' and '-' operators) in the MNIST dataset. Three different architectures are tested by varying the type of input and output fed to the RNN: a Text-to-Text model, an Image-to-Text model and a Text-to-Image model. Furthermore, an extensive ablation study is performed to compare the effects of hyperparameters.
+\end{abstract}
+
+\section{Introduction}
+
+In recent years, breakthroughs in the field of Generative Artificial Intelligence has spurred the field of content creation, inundating it with images, audios, texts and more. An important example is DALL-E, the generative AI model that draws images based on the user's prompt \cite{ramesh2021zeroshottexttoimagegeneration}. The architecture behind such models is often complex and contains so called auto-encoders. \\
+Auto-encoders are neural networks that use two distinct parts: an \textbf{encoder} that is responsible for reducing the dimensionality of the input data and a \textbf{decoder} that reconstructs the input data based on the reduced representation. These duel components work together and have applications in data compression and reconstruction as shown in figure \ref{fig:image-denoising}.  
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=1\linewidth]{Images/denoising-app.png}
+    \caption{A representation of de-noising applications of auto-encoders in the MNIST dataset}
+    \label{fig:image-denoising}
+\end{figure}
+
+Another important type of neural networks are Recurrent Neural Networks (or RNNs). RNNs are mainly used for sequence modeling and processing in cases where maintaining a temporal memory of previous sequential data is important such as in natural language processing (NLP) and text generation.
+In this paper, we discuss three types of auto-encoders:  Convolutional Auto-Encoders (CAEs), Variational Auto-Encoders (VAEs) and Generative Adversarial Networks (GANs) and three types of RNNs: text-to-text RNN, image-to-text RNN and text-to-image RNN.
+
+\subsection{Convolutional Auto-Encoders}
+Convolutional Auto-Encoders (CAEs) use Convolutional Neural Networks (CNNs) in their encoder and decoder layers. The encoder extracts features through convolution and pooling, reducing dimensionality, while the decoder uses deconvolution or up-sampling to reconstruct the input image. The encoder-decoder structure, shown in Figure \ref{fig:cae-structure}, maps input data to a latent space and reconstructs it from this lower-dimensional latent representation.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=1.0\linewidth]{Report/Screenshot 2024-12-05 at 2.51.24 PM.png}
+    \caption{A representation of the encoder-decoder framework in a Convolutional Auto-Encoder (CAE)}
+    \label{fig:cae-structure}
+\end{figure}
+
+\subsection{Variational Auto-Encoders} \label{Section:VAE}
+
+A different type of auto-encoder architecture that is commonly used is a Variational Auto-Encoder (VAE). This is a class of auto-encoders that instead of mapping each image to a discrete point in the latent space, maps an image to a continuous probabilistic distribution within that latent space defined by $\mu$ and variance $\sigma$. This allows VAEs to infer from the differences in probabilistic distributions to generate a new image with subtle variations. This feature gives VAEs their 'variational' property. As mentioned in \cite{prince2023understanding}, VAEs themselves are not a model of the probability distribution. Instead, they are the neural architecture that helps learn the model for the probability distribution $Pr(x)$. The probability distribution of an input-image fed into a model is calculated by the below mentioned equation. 
+\begin{equation*}
+     Pr (x) = \int Pr (x|z) Pr (z) dz
+\end{equation*}
+where, x refers to the data and z refers to the hidden latent variable. $Pr (x|z)$ is modeled by a neural network and represents how x is reconstructed from z. In the case of a non-linear latent variable, both x and z are continuous and multivariate and the probability $Pr(z)$ is a normal distribution, while $Pr(x|z)$ is dependent on the output of the decoder and is Gaussian \cite{hands-on_ml}. The structure of a Variational Auto-Encoder can be seen in figure \ref{fig:vae-structure}.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=1\linewidth]{Images/vae-gaussian.png}
+    \caption{Representation of the inner workings of Variational Auto-Encoders(VAEs)}
+    \label{fig:vae-structure}
+\end{figure}
+
+The cost function of VAEs has two parts - reconstruction loss, which is from the reproductions of inputs, and the latent loss, which is caused by the generation of instances in latent space (this is given by the Kullback-Leibler divergence of the target and actual values). The KL Loss is given by
+\begin{equation*} \label{eq:KL_loss}
+     D_{KL}(q(z|x)||p(z))= -\frac{1}{2}\sum ({1 + \log (\sigma^2) - \mu^2 - \sigma ^2 })
+\end{equation*}
+\subsection{Generative Adversarial Networks}
+Generative Adversarial Networks (GANs) are a class of unsupervised, deep learning architecture that generates new data based on the data fed to it. GANs consist of two neural networks, one generative and one adversarial that compete with each other in a zero-sum game where one network's gain is another network's loss. While the generative network generates new candidates by learning the features of the existing samples, the adversarial network (also called the discriminator model) assesses their fitness or efficiency by classifying them as either "real" or "fake". Since this is a binary cross-entropy task the loss function looks as follows. 
+\resizebox{\columnwidth}{!}{$
+\phi = \operatorname*{argmin}_{\phi} \Bigg[ 
+\sum_{i} -(1-y_i)\log\left[ 1 - \text{sig}\left[ f\left[ x_i, \phi \right] \right] \right] 
+- y_i\log\left[ \text{sig}\left[ f\left[ x_i, \phi \right] \right] \right] 
+\Bigg]
+$}
+
+where x is the input fed into the discriminator $f$ with parameters $\phi$ and $y \in \{ 0,1 \}$ is the label. This way the two models work together, the generative model generating better and better candidates with each run and the discriminator model getting better and better at distinguishing real and fake objects. By tuning hyperparameters, these two networks can be trained to create a set of new data that is indistinguishable from the original. The inner workings of GANs are shown in figure \ref{fig:gans-structure}.
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=1\linewidth]{Images/generative-explained.png}
+    \caption{Representation of the inner workings of Generative Adversarial Networks (GANS)}
+    \label{fig:gans-structure}
+\end{figure}
+%There are many different applications of GANS. One of the most prominent in our lifetimes is the evolution of Generative Models to generate new realistic images out of inputs such as the controverisal use of GANs to generate deepfakes (realistic images and videos of humans) or to generate images from random noise. \cite{gans_paper}
+
+
+\subsection{Recurrent Neural Networks}
+Besides autoencoders, generative AI can also rely on Recurrent Neural Networks (RNNs). RNNs are a type of neural network architecture designed to process sequential data, such as text or time series. In order for the RNN to learn from this information, the data is often translated into word embeddings or one-hot encoded vectors. They apply the same set of weights across all timesteps, enabling them to efficiently handle sequences of varying lengths. Unlike traditional neural networks, RNNs maintain a hidden state that serves as a memory, allowing the network to make decisions based on both current inputs as well as past information. At each timestep, the hidden state is updated using a mathematical formula as shown in \ref{equation:RNN_hiddenlayerupdate}. This integrates the information from the previous timestep and the current input. This architecture makes RNNs particularly effective for tasks requiring temporal or sequential understanding. 
+\begin{equation*} \label{equation:RNN_hiddenlayerupdate}
+     h_{t} = f_{W}\left ( h_{t-1}, x_{t} \right )
+\end{equation*}
+
+In the formula above the new hidden state $h_{t}$ is updated by activation function $f_{W}$ that inputs the old hidden state $h_{t-1}$ and the current input vector $x_{t}$. \\
+The updating methods in RNNs can provide a problem, as the calculated gradients that are back-propagated can become too small after a number of timesteps. This issue is referred to as the vanishing gradient problem. This makes it difficult for the network to learn long-term dependencies because the early layers barely get updated. Therefore Long Short-Term Memory (LSTM) networks are provided, that are a modified version of RNNs that resolve this problem. LSTMs integrate gates that handle the flow of information. There are three main gates that control this task. \\
+\setlist{nolistsep}
+\begin{itemize}[noitemsep]
+    \item First, there is the input gate, which decides what input value to use to update the memory. %A sigmoid function is used to pass down input values to a tanh function, where they are given weights to resemble their level of importance. \\
+    \item Moreover, the forget gate decides what values in the memory block are kept. %A sigmoid function is used for this by looking at the previous state and the current input.\\
+    \item Lastly, the output gate controls the flow of information to the output layers. %Similar to the input gate, the output gates use a sigmoid function to decide what values to pass through, and a tanh function to assign their level of importance. The outcomes of both functions are multiplied by each other to calculate the value for current hidden state.  \\
+\end{itemize}
+
+
+
+
+\section{Methods} \label{Section:Methods-dataset}
+
+The dataset we initially used was for Generative Models the FACE dataset. This dataset contains images of humans facing different directions and with different lighting conditions. The CAE generated with default hyperparameters as seen in figure \ref{fig:faces}  generated blurry images of human faces in the first epoch while the fiftieth epoch contained more details in the facial features. While this dataset seemed interesting we wanted to see if we could replicate these results on cats. For this we selected the \textit{CAT} dataset shown in figure \ref{fig:cat-dataset} taken from the Kaggle dataset repository \cite{cat-dataset}. This dataset contains 29,843 64 by 64 colored images of cats. For ease, we converted the series of .png files to a single .npy file. 
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.45\linewidth]{Images/VAE/original.png}
+    \caption{Pictorial sample of the CAT dataset}
+    \label{fig:cat-dataset}
+\end{figure}
+
+For the Recurrent Neural Networks (RNN) the  MNIST  handwritten  digit dataset was used. Created text queries such as '89 + 56' and '145' are mapped to  sequences of images using randomly selected samples from the MNIST dataset as shown in the figure \ref{fig:mnist-dataset}. 
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.7\linewidth]{Report/Screenshot 2024-12-05 at 4.45.37 PM.png}
+    \caption{Alternative representation of the MNIST handwritten digit dataset used in RNNs}
+    \label{fig:mnist-dataset}
+\end{figure}
+
+Moreover, several different types of Recurrent Neural Network models are trained to solve simple mathematical equations retrieved from image data or text data. This is done by a text-to-text RNN, an image-to-text RNN, and a text-to-image RNN. The goal is to teach the models the subtraction and addition operations, so that it can give valid outcomes of new mathematical equations, and to see what model works most efficiently in teaching these methods.
+
+\subsection{Generative Models}
+%explain data preprocessing/preparation
+There is minimal pre-processing done for the dataset. The implemented code takes an RGB image of size 64*64, as input.  The chosen dataset already fulfilled the constraint, so there was no preprocessing required. For convenience, the images were loaded to a .npy file for easy processing, as mentioned already in Section \ref{Section:Methods-dataset}.
+
+\subsubsection{Convolutional Auto-Encoders}
+%EXPLAIN ARCHITECTURE OF IMPLEMENTED CAE
+For building the auto-encoders, a convolutional and deconvolutional net is first built, with four upsampling and downsampling layers. The convolutional network consists of a sigle input layer and four downsampling layers, which converts the input image to a latent vector. The deconvolutional network, in turn, decodes the latent vector back to the image. Here, the kernel size is set to (3,3) and the strides are set to 2, as the stride helps shift the output by k-positions (in this case  2). The deconvolutional network also consists of four upsampling layers, and a final convolutional layer which converts the decoded output back to a RGB image. 
+\subsubsection{Variational Auto-Encoders (VAE)}
+%EXPLAIN ARCHITECTURE OF IMPLEMENTED VAE
+For building the Variational Auto-Encoder, the convolutional and deconvolutional network discussed above, is taken as the encoder and decoder of the VAE. In addition to this, a custom sampling layer is built, which provides the probabilistic distribution required for the latent vector. The sampling layer consists of two vectors - one for the mean and one for the variance, as explained in \ref{Section:VAE}. The encoder and decoder are then, compiled to form the Variational Auto-Encoder. In addition to this, a custom loss function is used for calculating the KL-divergence, which was discussed earlier in \ref{eq:KL_loss}. This is considered as the final architecture upon which, experiments and hyperparameter tuning are done, which are explained in detail in Section \ref{Section:hyperparameter-tuning-vae}
+
+\subsubsection{Generative Adversarial Networks (GANs)}
+For building the GAN we implemented a generator which de-convolves the input images (similar to a de-convolutional part of the CNN) and a discriminator which convolves the images (similar to the convolutional part of the CNN and the transpose of the de-convolutional part) layers. While the generator uses tanh as the activation function, the discriminator uses binary cross-entropy loss to determine whether the resulting image is real or fake. The tanh function allows to convert the image to a normalized range of pixel values, while binary cross-entropy helps measure the difference between the distributions of the predictions and the true values. This is considered as the final architecture upon which hyperparameter tuning and latent interpolation was done, which is explained in further detail in Section \ref{Section:hyperparameter-tuning-gan} and \ref{Section:interpolation-gan}. 
+
+\subsection{Models for Recurrent Neural Networks}
+ For the RNN models, the MNIST dataset was used where each character in the query (e.g. digits '0-9', operators '+' or '-', and spacing ' ') is converted into a binary vector of size 13, corresponding to the unique characters in the vocabulary. Each vector contains 1 at the position representing the character it corresponds to and 0 elsewhere. 
+This encoding method is applied to the full equation sequences such as '81+24'. This results in a 2D array where each row corresponds to a character. This allows the RNN to process the sequence step-by-step, using numerical inputs to learn patterns and relationships. After the network produces an output, it needs to be decoded. This requires the reverse technique, where the predicted one-hot vectors are mapped back to their respective characters by identifying the position with the highest probability. %This encoding-decoding process ensures that RNNs can work effectively with textual sequences while preserving their structure and meaning.
+\\
+Both the image and textual data for this research are generated by already pre-defined functions. For the textual data, the equations are created by two randomly selected integers and one randomly selected operator. These are then combined to create a string query of a consistent length, by using padding if necessary to reach the required length. The queries are then evaluated to receive the results of the equation. This result is converted to a string using a similar technique. %This ensures that both the input queries and their corresponding outputs are formatted as fixed-length strings, making them suitable for sequence processing by RNNs.
+\\
+For image data, each character in a query or result is assigned to its visual representation from the MNIST image dataset. The operator images are created by line functions provided by the \emph{cv2} package. Moreover, blank images of size 28x28 are used for padding to create equally sized images. All these individual images are then stacked together in a sequence to create a stacked tensor of shape $(5, 28, 28)$, where each slice corresponds to its own character image. 
+
+\subsubsection{Text-to-Text RNN}
+%explain t2t rnn architecture that was used 
+The text-to-text RNN takes the input sequentially. It consists of one \emph{LSTM} layer producing an output with size of 256, in the encoder block. The decoder block contains a  \emph{RepeatedVector} and one \emph{LSTM} layer with output size set to 256. Then a time distrucuted dense layer is applied, with a \emph{softmax} activation function. A \emph{categorical crossentropy} loss function is used for compiling this model, and as an optimizer \emph{Adam} is applied.
+
+
+\subsubsection{Image-to-Text RNN}
+%explain i2t architecture that was used
+Three different models were made for to experiment with the Image-To-Text RNN.
+\begin{enumerate}
+    \item The first model contained one \emph{ConvLSTM2D} layer in the encoder block, with number of filters set to 128 and kernel size to 3 by 3. ReLu was used as an activation function in this layer.
+    \item For the next model, a second \emph{ConvLSTM2D} layer was added, with 256 filters, kernel size of 3 by 3, and a ReLU activation function. 
+    \item For the third model, a third \emph{ConvLSTM2D} layer was added.
+
+\end{enumerate}
+
+In all models, the decoder block contained one \emph{LSTM} layer with an output size of 512. Then a time distributed dense layer is applied with a softmax activation function. An Adam optimizer is applied to this model, and categorical cross-entropy is used as a loss function. 
+
+\subsubsection{Text-to-Image RNN}
+%explain t2i architecture that was used
+For the text-to-image RNN model, several models were made.
+\begin{enumerate}
+    \item In the first model, one \emph{LSTM} layer was added with output size of 256. In addition, the decoder part contained one \emph{Conv2DTranpose} layer with 32 filters, kernel size of 3 by 3, strides of 2 by 2, and a ReLu activation function. To reform the shape of the output to the correct shape, a timedistributed \emph{Conv2D} layer was used, with one filter, and kernel size of 3 by 3, and a sigmoid activation function
+    \item For the second and third mode, one additional \emph{LSTM} layer was created with the same output size
+    \item For the last model, another \emph{Conv2DTranspose} layer was added to the decoder block of the model with two \emph{LSTM} layers. This layer contained the same parameters as the other \emph{Conv2DTranspose} layer. 
+    %\item For the third and fourth model, an additional \emph{LSTM} layer was added consequently, resulting in a model with two and three \emph{LSTM} layers and two \emph{Conv2DTranspose} layers. 
+\end{enumerate}
+
+In all cases, the binary crossentropy is used as a loss function, and the \emph{Adam} optimizer is applied. Moreover, before the output gets to the \emph{Conv2DTranspose} layers, the data is first sent through one \emph{LSTM} layer the decoder block with an output size of 256. After this, the output needs to be flattened which is done by a time distributed dense layer of a 7 by 7 by 64 representation for the output size. Then the output is reshaped to a 7 by 7 by 64 format for better interpretation through the \emph{Conv2DTranspose} layers.
+
+
+\section{Experiments}
+
+
+%discuss hyperparameter tuning for models in Task1
+\subsection{Hyperparameter Tuning}
+The performance of a generative model depends on a number of different hyperparameters such as the kernel size, the size of latent dimensions, the batch size and more. In this paper we focus on three main hyperparameters: the size of latent dimensions, the number of filters and the batch size. \\
+For example, the size of the latent dimensions determines the amount of input information retained. Larger dimensions capture more detail but overfit on noise, while smaller dimensions are more compact but risk losing critical features. \\ The number of filters on the other hand control the complexity of features captured in the input. More filters extract diverse and complex features at a higher computational cost, while fewer filters are computationally efficient but may miss important details. \\ Lastly, batch size affects the number of samples used for updating weights. Larger batches enable faster training but may risk overfitting and instability. Smaller batches are slower but often yield more stable and reliable convergence.
+
+
+\subsubsection{Convolutional Auto-Encoders}
+The hyperparameters in the table \ref{table:hyperparameter-tuning-cae} are chosen for the ablation study. 
+\begin{table}[h!]
+    \centering
+    \begin{tabular}{|c|c|c|}
+        \hline
+        \textbf{Hyperparameter} & \textbf{Values} \\ \hline
+         Latent Dimensions & \{128, 256, 512, \textbf{1024}\} \\ \hline
+         Number of filters & \{ 32, 64, 128, \textbf{256}\} \\ \hline
+         Batch sizes & \{\textbf{32}, 64, 128, 256 \} \\ \hline
+    \end{tabular}
+    \caption{Hyperparameter settings for tuning on Convolutional Auto-Encoders applied on the Cat dataset }
+    \label{table:hyperparameter-tuning-cae}
+\end{table}
+
+Section \ref{Section:hyperparameter-tuning-cae} discusses the results in detail. 
+
+\subsubsection{Variational Auto-Encoders}
+Similar to \ref{table:hyperparameter-tuning-cae},  Table \ref{table:hyperparameter-tuning-vae} discusses the hyperparameters settings and ablation study done for variational auto-encoders. 
+\begin{table}[h!]
+    \centering
+    \begin{tabular}{|c|c|c|}
+        \hline
+        \textbf{Hyperparameter} & \textbf{Values}   \\ \hline
+         Latent Dimensions & \{\textbf{32}, 64,128, 256, 512, 1024\} \\ \hline
+         Number of filters & \{\textbf{32}, 64, 128, 256\}   \\ \hline
+         Batch sizes & \{\textbf{8}, 32 \} \\ \hline
+    \end{tabular}
+    \caption{Hyperparameter settings for tuning on Variational Auto-Encoders applied on the Cat dataset }
+    \label{table:hyperparameter-tuning-vae}
+\end{table}
+
+Section \ref{Section:hyperparameter-tuning-vae} discusses the results in detail. 
+
+\subsubsection{Generative Adversarial Networks} 
+Table \ref{table:hyperparameter-tuning-gan} discusses the hyperparameter settings for the experiment (with GANs). The latent dimensions and the filters are varied in both the discriminator and generator.
+
+\begin{table}[h!]
+    \centering
+    \begin{tabular}{|c|c|c|}
+        \hline
+        \textbf{Hyperparameter} & \textbf{Values}   \\ \hline
+         Latent Dimensions & \{\textbf{32}, 64, 128 \} \\ \hline
+         Number of filters & \{\textbf{32}, 64, 128\}   \\ \hline
+         Batch Sizes & \{8, \textbf{32}\}   \\ \hline
+    \end{tabular}
+    \caption{Hyperparameter settings for tuning on Generative Adversarial Networks applied on the CAT dataset }
+    \label{table:hyperparameter-tuning-gan}
+\end{table}
+
+Section \ref{Section:hyperparameter-tuning-gan} discusses the results in detail. 
+\subsection{Interpolation between two points in the latent space}
+In order to generate new diverse images from a dataset, a random subset of two generated images are taken (which represent two random points in the latent space) and new images are generated by hopping between the two images 10 times. Then, the output of this interpolation is decoded, to generate the image.  This method of interpolation is implemented on both VAEs and GANs and the results are further discussed in Sections \ref{Section:interpolation-vae} and \ref{Section:interpolation-gan} in detail. 
+
+\subsection{Text-to-Text RNN}
+To test the performance of the text-to-text RNN, the model is trained on multiple times on different splits of training and test datasets over 50 epochs: a 75\%/25\% split, a 50\%/50\% split, a 25\%/75\% split and a 10\%/90\% split. For each of the splits, the same random seed is used to make the results reproducible.
+
+\subsection{Image-to-Text RNN} \label{Section:Image2Text-RNN}
+The performance of the image-to-text RNN is tested with the addition of multiple Conv2D layers. Moreover, the image-to-text RNN model with two Conv2DTranspose layers is tested on with learning rates of 0.001, 0.0005, and 0.00001. 
+
+\subsection{Text-to-Image RNN}
+The Text-to-Image RNN is tested on a variety of layers, added to the decoder block of the architecture. To rate the performance of the model, the images were displayed and compared to the original images. Moreover, the model is compiled over a various number of epochs: 10, 30, and 50. 
+
+\section{Results}
+\subsection{Hyperparameter Study on CAE} \label{Section:hyperparameter-tuning-cae}
+Figures \ref{fig:latent-dim-cae}, \ref{fig:filters-cae} and \ref{fig:batch-size-cae} show the loss when the hyperparameters are varied. 
+When latent dimensions were varied, all four values dropped sharply in loss, and then gradually decreased. Out of all four values, a latent dimension of 1024 seemed to perform the best, with the lowest loss and a relatively stable curve. 
+
+\begin{figure}[h!]
+    \centering
+    \begin{subfigure}[t]{0.28\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Images/CAE/Latent-dim-loss.png}
+        \caption{Implementation of Convolutional Auto-Encoders on the CAT dataset with varying latent dimensions. The x-axis represents epochs (50 in this case), and the y-axis represents the number of latent dimensions. Out of all four values, 1024 seems to perform the best, with the lowest loss.}
+        \label{fig:latent-dim-cae}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.28\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Images/CAE/No-of-filters-loss.png}
+        \caption{Implementation of Convolutional Auto-Encoders on the CAT dataset with varying number of filters. The x-axis represents epochs (50 in this case), and the y-axis represents the number of filters. Out of all four values, a filter count of 256 seems to perform the best, with the lowest loss value and minimal fluctuations in the loss, which indicate stable learning.}
+        \label{fig:filters-cae}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.28\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Images/CAE/Batch-sizes-loss.png}
+        \caption{Implementation of Convolutional Auto-Encoders on the CAT dataset with varying batch sizes. The x-axis represents epochs (50 in this case), and the y-axis corresponds to the loss of the model when the batch size is varied. All four batch sizes show comparable performance. However, a batch size of 32 is chosen, as it seems to perform the best.}
+        \label{fig:batch-size-cae}
+    \end{subfigure}
+    \caption{Comparison of various factors affecting the performance of Convolutional Auto-Encoders on the CAT dataset: (a) varying latent dimensions, (b) varying filter counts, and (c) varying batch sizes.}
+    \label{fig:cae-comparison}
+\end{figure}
+
+
+\subsection{Hyperparameter Study on VAE} \label{Section:hyperparameter-tuning-vae}
+The latent dimensions and the number of filters are picked for fine-tuning and exploration. Based on the hyper-parameter tuning done on the convolutional auto-encoder, the batch size was set to 32, and the latent dimensions and filters were subsequently set to 1024 and 256. However, as observed in the graph, the model did not perform as expected, with the loss stagnant around 0.68. This might be because the model is stuck in local minimum. This is also seen for the other curves, as they do not show any fluctuations, and are flat. In addition to this, the computational time increased significantly as the runtime ran to 20 hours (for \texttt{latent\_dim = 1024} and \texttt{num\_filters = 256}). The runs were stopped at the 40th epoch, and the batch size was reduced to 8. \\
+After this, hyperparameter tuning was again done, and the results are plotted in Figure \ref{fig:batch-size-vae-8}.
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\linewidth]{Images/VAE/vae_batchsize_32.png}
+    \caption{Performance of Variational Auto-Encoders on the CAT dataset when latent dimensions and filters are varied, with batch size set to 32. The x-axis represents epochs (50 in this case), and the y-axis corresponds to the loss of the model. The loss is comparable for all settings, except for the latent dimension of count 1024, and a filter count of 256.}
+    \label{fig:batch-size-vae-32}
+\end{figure}
+Lowering the batch size helped the network, as the computational time reduced significantly, and the learning stabilized, as seen by the smooth curves with minimal fluctuations (but also exhibiting signs of  learning). Out of all three settings, latent dimensions and filters of count 128 performed the best, with a low loss value. 
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\linewidth]{Images/VAE/vae-results_batch_size_8.png}   
+    \caption{Performance of Variational Auto-Encoders on the CAT dataset when latent dimensions and filters are varied, with batch size set to 8. The x-axis represents epochs (50 in this case), and the y-axis corresponds to the loss of the model.  Out of all three models, a latent dimension count of 128  and filter count of 128 performs the best, with the loss lower than other settings. }
+    \label{fig:batch-size-vae-8}
+\end{figure}
+\subsection{Hyperparameter Study on GANs} \label{Section:hyperparameter-tuning-gan}
+For the hyperparameter study on Generative Adversarial Networks, the latent dimensions and the filters are varied in both the generator and discriminator. This is done, as both play a vital role in the generative process of new images. Figure \ref{fig:discriminator-loss-gan} shows the loss of the network when the values are varied in the discriminator, while figure \ref{fig:generator-loss-gan} shows the loss when the values are varied in the generator.  Looking at a single loss is not sufficient to determine the efficacy of the network, as the loss of the generator needs to be low (which indicates that the images are being generated realistically and difficult for the discriminator to distinguish). Meanwhile, the loss of the discriminator should be balanced indicating that the discriminator cannot discern between the generated and real images (an ideal discriminator should have 50\% accuracy as mentioned in the original paper \cite{goodfellow2014generativeadversarialnetworks}) .  
+\begin{figure}[h!]
+    \centering
+    \begin{subfigure}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/GAN/d-gains-b-8.png}
+        \caption{Gains of the discriminator at batch size 8}
+        \label{fig:discriminator-loss-gan}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/GAN/g-losses-b-8.png}
+        \caption{Loss of the generator at batch size 8}
+        \label{fig:generator-loss-gan}
+    \end{subfigure}
+     \hfill
+    \begin{subfigure}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/GAN/d-gains-b-32.png}
+        \caption{Gains of the discriminator at batch size 32}
+        \label{fig:discriminator-loss-gan}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/GAN/g-losses-b-32.png}
+        \caption{Loss of the generator at batch size 32}
+        \label{fig:generator-loss-gan}
+    \end{subfigure}
+    \caption{Performance of the Generative Adversarial Network when the number of latent dimensions and filters are varied and switching between batch sizes 8 and 32. The x-axis represents the epochs (20 in this case), and the y-axis corresponds to the loss of the discriminator or generator. Comparing both curves, it is evident that latent dimensions and filters of count 32 amd batch size 32 perform the best, as the loss of the discriminator approaches 0.6, while the loss of the generator is significantly lower than the others.}
+    \label{fig:gan-losses}
+\end{figure}
+
+\subsection{Effect of Interpolation on Variational Auto Encoders} \label{Section:interpolation-vae}
+The below figure \ref{fig:vae-interpolated} shows the effects of interpolation on the variational auto-encoder outputs.\\Figure \ref{fig:interpolated-cat-1} shows the image generated by the VAE at the first epoch, and figure \ref{fig:interpolated-cat-1-y} shows the result of interpolation on the image. In the first epoch, the images generated by the VAE have very little detail, and the interpolated image picks up the details that can be detected. Figure \ref{fig:interpolated-cat-33} shows the image generated by the VAE at the 33rd epoch, and figure \ref{fig:interpolated-cat-33-y} shows the result of interpolation on that image. The image generated by the VAE shows a lot more detail and features, which has been picked up by the interpolation. As seen in the figure, the interpolation produced a grid of features, with features slightly varying in each image. Finally, figure \ref{fig:interpolated-cat-50} shows the results of the VAE at the final epoch (50 in this case), and figure \ref{fig:interpolated-cat-50-y} shows the interpolation of that image. When comparing \ref{fig:interpolated-cat-33-y} and \ref{fig:interpolated-cat-50-y}, it is clear that the interpolation picked on different features between the two random points, and so, the resultant images also differ from each other. 
+\begin{figure}[h!]
+    \centering
+    \begin{subfigure}[t]{0.44\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/VAE/image1-32-32-interpolated.png}
+        \caption{The image generated by VAE at epoch 1}
+        \label{fig:interpolated-cat-1}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.46\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/VAE/image1-32-32-interpolated-y.png}
+        \caption{The subsequent interpolated image}
+        \label{fig:interpolated-cat-1-y}
+    \end{subfigure}
+
+    \vspace{0.2cm}
+    
+    \begin{subfigure}[t]{0.44\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/VAE/image33-32-32-interpolated.png}
+        \caption{The image generated by VAE at epoch 1}
+        \label{fig:interpolated-cat-33}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.46\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/VAE/image33-32-32-interpolated-y.png}
+        \caption{The subsequent interpolated image}
+        \label{fig:interpolated-cat-33-y}
+    \end{subfigure}
+
+    \vspace{0.2cm}
+    
+    \begin{subfigure}[t]{0.44\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/VAE/image50-32-32-interpolated.png}
+        \caption{The image generated by VAE at epoch 50}
+        \label{fig:interpolated-cat-50}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.46\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/VAE/image50-32-32-interpolated-y.png}
+        \caption{The subsequent interpolated image}
+        \label{fig:interpolated-cat-50-y}
+    \end{subfigure}
+
+    \caption{The images shown here show the generated cat images and the interpolation of two points in the latent space resulting in 10 different cats.}
+    \label{fig:vae-interpolated}
+\end{figure}
+
+\subsection{Effect of Interpolation on Generative Adversarial Networks} \label{Section:interpolation-gan}
+
+As shown in figure \ref{fig:gan-interpolation-effects}, interpolation of GANs can be tricky. GANs tend to take time when forming human-recognizable images and we can see that in the first epoch \ref{fig:first-epoch}. At higher epochs more features are visible as shown in \ref{fig:20-epoch}. The interpolated results as shown in \ref{fig:first-epoch-i} and \ref{fig:20-epoch-i} move between two random points in the latent space and thus display subtle variations from one hop to the next. To get good interpolation results it is essential to have good generational results. A poor GAN network will generate latent dimensions that poorly represent the input space and thus the interpolation will not generate useful/recognizable images.
+
+\begin{figure}[h!]
+    \centering
+    \begin{subfigure}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/GAN/image-1-gan.png}
+        \caption{Image a shows the first generated image by the GAN network when using batch size 32 and number of filters and latent dimensions as 64. }
+         \label{fig:first-epoch}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/GAN/image-1-gan-interpolated.png}
+         \caption{ Image b shows the first image generated by interpolating between 2 points in the latent space with 10 hops between them.}
+          \label{fig:first-epoch-i}
+    \end{subfigure}
+    \vskip\baselineskip
+    \begin{subfigure}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/GAN/image-20-gan.png}
+         \caption{ Image c shows the 20th generated image by the GAN network when using batch size 32 and number of filters and latent dimensions as 64.}
+          \label{fig:20-epoch}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/GAN/image-20-gan-interpolated.png}
+        \caption{ Image d shows the 20th image generated by interpolating between 2 points in the latent space with 10 hops between them}
+        \label{fig:20-epoch-i}
+        \end{subfigure}
+    \caption{Results for GAN with best parameters: 32 batch size, 64 latent dimensions and 64 number of filters with interpolation.}
+    \label{fig:gan-interpolation-effects}
+\end{figure}
+
+
+
+
+\subsection{Text-to-Text RNN}
+The results of the experiments held on the Text-to-Text RNN model over 50 epochs are shown in figures \ref{fig:text2text-trainingacc} and \ref{fig:text2text-validationacc}.
+According to the results shown in figures \ref{fig:text2text-trainingacc} and \ref{fig:text2text-validationacc}, the model performs best when trained on 75\% or 50\% of the dataset and worst when trained on only 10\% because of the amount of data available for learning. As seen in figure \ref{fig:text2text-validationacc}, the model gives less stable results when trained on 10\% of the dataset, whereas a larger training set increases more gradually to a higher accuracy.
+There was no recognizable pattern in correctly classified predictions. A table with these results are added to the Appendix in table \ref{table:correct-classified-t2t}. For each of the trained models over 50 epochs, the provided misclassified outcomes have been decoded to analyze the difference in output. A few of these instances can be seen in tables \ref{table:splits50epochs}. In the tables, the difference between the predicted outcome and the true outcome can be seen.
+Preliminary are shown in the Appendix in table \ref{table:split10-10epochs}. 
+
+\begin{table}[h!]
+\centering
+\begin{tabular}{llllll}
+\hline
+X\_text & True & Pred 10 & Pred 25 & Pred 50 & Pred 75 \\   \hline
+53+25   & 78   & 73     & 86       & 88     & 71        \\
+10-20   & -10  & -1     & -0        & -1    & -10        \\
+43+34   & 77   & 87     & 86        & 78    & 74        \\
+5+57    & 62   & 63     & 66        & 60    & 66        \\
+69+51   & 120  & 110    & 126       & 118   & 119       \\
+39-39   & 0    & -1     & -0        & -0    & -0       \\
+96-96   & 0    & 1      & 1         & -0    & -0      \\
+83+98   & 181  & 180    & 176       & 180   & 180      \\
+26+26   & 52   & 55     & 66        & 58    & 51      \\
+40+47   & 87   & 83     & 86        & 88    & 84      \\   \hline
+\end{tabular}
+\caption{10 misclassified instances of the text-to-text RNN model after 50 epochs, for the models trained on 10\% of the dataset, 25\%, 50\%, and 75\%, respectively. These results show the accuracy is increasing with a larger training data.}
+\label{table:splits50epochs}
+\end{table}
+
+% \begin{table}[h!]
+% \centering
+% \begin{tabular}{lll}
+% \hline
+% X\_text & True & Predicted \\   \hline
+% 53+25   & 78   & 73        \\
+% 10-20   & -10  & -1        \\
+% 43+34   & 77   & 87        \\
+% 5+57    & 62   & 63        \\
+% 69+51   & 120  & 110       \\
+% 39-39   & 0    & -1        \\
+% 96-96   & 0    & 1        \\
+% 83+98   & 181  & 180       \\
+% 26+26   & 52   & 55        \\
+% 40+47   & 87   & 83        \\   \hline
+% \end{tabular}
+% \caption{10 instances of the text-to-text RNN model after 50 epochs, that was run on a dataset that was split into 10\% training data and 90\% test data. }
+% \label{table:split10}
+% \end{table}
+
+% \begin{table}[h!]
+% \centering
+% \begin{tabular}{lll}
+% \hline
+% X\_text & True & Predicted \\ \hline
+% 53+25   & 78   & 86        \\
+% 10-20   & -10  & -0        \\
+% 43+34   & 77   & 86        \\
+% 5+57    & 62   & 66        \\
+% 69+51   & 120  & 126       \\
+% 39-39   & 0    & -0        \\
+% 96-96   & 0    & 1         \\
+% 83+98   & 181  & 176       \\
+% 26+26   & 52   & 66        \\
+% 40+47   & 87   & 86        \\ \hline
+% \end{tabular}
+% \caption{10 instances of the text-to-text RNN model after 50 epochs, that was run on a dataset that was split into 25\% training data and 75\% test data.}
+% \label{table:split25}
+% \end{table}
+
+% \begin{table}[h!]
+% \centering
+% \begin{tabular}{lll}
+% \hline
+% X\_text & True & Predicted \\ \hline
+% 53+25   & 78   & 88        \\
+% 10-20   & -10  & -1       \\
+% 43+34   & 77   & 78        \\
+% 5+57    & 62   & 60        \\
+% 69+51   & 120  & 118       \\
+% 39-39   & 0    & -0        \\
+% 96-96   & 0    & -0        \\
+% 83+98   & 181  & 180       \\
+% 26+26   & 52   & 58        \\
+% 40+47   & 87   & 88        \\ \hline
+% \end{tabular}
+% \caption{10 instances of the text-to-text RNN model after 50 epochs, that was run on a dataset that was split into 50\% training data and 50\% test data.}
+% \label{table:split50}
+% \end{table}
+
+
+% \begin{table}[h!]
+% \centering
+% \begin{tabular}{lll}
+% \hline
+% X\_text & True & Predicted \\ \hline
+% 53+25   & 78   & 71        \\
+% 10-20   & -10  & -10       \\
+% 43+34   & 77   & 74       \\
+% 5+57    & 62   & 66        \\
+% 69+51   & 120  & 119       \\
+% 39-39   & 0    & -0        \\
+% 96-96   & 0    & -0         \\
+% 83+98   & 181  & 180       \\
+% 26+26   & 52   & 51        \\
+% 40+47   & 87   & 84        \\ \hline
+% \end{tabular}
+% \caption{10 instances of the text-to-text RNN model after 50 epochs, that was run on a dataset that was split into 75\% training data and 25\% test data.}
+% \label{table:split75}
+% \end{table}
+
+
+\begin{figure}[h!]
+    \centering
+    \begin{subfigure}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/2a_splits/epochs_10/training_accuracy.png}
+        \caption{Training Accuracy of the Text-to-Text RNN Model}
+        \label{fig:text2text-trainingacc}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/2a_splits/epochs_10/validation_accuracy.png}
+        \caption{Variation Accuracy of the Text-to-Text RNN Model}
+        \label{fig:text2text-validationacc}
+    \end{subfigure}
+    \caption{Performance of the Text-to-Text RNN Model on the MNIST dataset when the training and test splits are varied. The x-axis represents the epochs (50 in this case) and the y-axis represents the training/validation accuracy of the model.}
+    \label{fig:text2text-acc-graph}
+\end{figure}
+
+\subsection{Image-to-Text RNN}
+An Image-to-Text RNN was built to analyze the image data and output a text-based result. 
+The effect of batch normalization was studied, by toggling the batch normalization in the networks, and measuring the accuracy and loss of the model. 
+\begin{figure}[h!]
+    \centering
+    \begin{subfigure}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/2b_ImagetoText/BatchNormalization_TrainingAccuracy.png}
+        \caption{Training Accuracy of the Model}
+        \label{fig:training-accuracy-i2t-batchnorm}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/2b_ImagetoText/BatchNormalization_ValidationAccuracy.png}
+        \caption{Validation Accuracy of the Model}
+        \label{fig:validation-accuracy-i2t-batchnorm}
+    \end{subfigure}
+    % \vskip\baselineskip
+    % \begin{subfigure}[t]{0.48\linewidth}
+    %     \centering
+    %     \includegraphics[width=\linewidth]{Images/2b_ImagetoText/BatchNormalization_TrainingLoss.png}
+    %     \caption{Training Loss of the Model }
+    %     \label{fig:training-loss-i2t-batchnorm}
+    % \end{subfigure}
+    % \hfill
+    % \begin{subfigure}[t]{0.48\linewidth}
+    %     \centering
+    %     \includegraphics[width=\linewidth]{Images/2b_ImagetoText/BatchNormalization_ValidationLoss.png}
+    %     \caption{Validation Loss of the Model}
+    %     \label{fig:validation-loss-i2t-batchnorm}
+    %     \end{subfigure}
+    \caption{Performance of the Image-to-Text RNN Model when batch normalized is toggled (enabled/disabled). The graphs correspond to the accuracy (training and validation set), while the x-axis represents the epochs (20 in this case).}
+    \label{fig:gan-batchnormalization-effects}
+\end{figure}
+In addition to batch normalization, learning rate was also varied (as mentioned in \ref{Section:Image2Text-RNN}), and the accuracy and loss was measured. 
+\begin{figure}[h!]
+    \centering
+    \begin{subfigure}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/2b_ImagetoText/LR_TrainingAccuracy.png}
+        \caption{Training Accuracy of the Model}
+        \label{fig:training-accuracy-gan-lr}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/2b_ImagetoText/LR_ValidationAccuracy.png}
+        \caption{Validation Accuracy of the Model}
+        \label{fig:validation-accuracy-gan-lr}
+    \end{subfigure}
+    % \vskip\baselineskip
+    % \begin{subfigure}[t]{0.48\linewidth}
+    %     \centering
+    %     \includegraphics[width=\linewidth]{Images/2b_ImagetoText/BatchNormalization_TrainingLoss.png}
+    %     \caption{Training Loss of the Model}
+    %     \label{fig:training-loss-gan-lr}
+    % \end{subfigure}
+    % \hfill
+    % \begin{subfigure}[t]{0.48\linewidth}
+    %     \centering
+    %     \includegraphics[width=\linewidth]{Images/2b_ImagetoText/LR_ValidationLoss.png}
+    %     \caption{Validation Loss of the Model}
+    %     \label{fig:validation-loss-gan-lr}
+    % \end{subfigure}
+    \caption{Performance of the Image-to-Text RNN when the learning rate is varied. The x-axis represents the epochs, while the y-axis measures the evaluation metric (accuracy)} %. Both accuracy and loss is measured for the training and validation set.  }
+    \label{fig:gan-learningrate}
+\end{figure}
+
+Lastly, the effect of on the decoded results was tested for one and two \emph{LSTM layers}. The results are shown in table
+
+\begin{table}[h!]
+\centering
+\begin{tabular}{ll}
+\hline
+X\_sample & True & Predicted \\   \hline
+0   & 78   & 11        \\
+1   & -10  & -1        \\
+2   & 77   & 11        \\
+3    & 62   & 10       \\
+4   & -10  & 11      \\
+5   & 59    & -1       \\
+6   & 113    & 88        \\
+7   & -23  & 88       \\
+8   & 39   & 31       \\
+9   & 69   & -5        \\   \hline
+\end{tabular}
+\caption{10 correctly classified instances of the text-to-text RNN model after 50 epochs, that was run on a dataset that was split into 25\% training data and 75\% test data. }
+\label{table:correct-classified-t2t}
+\end{table}
+
+\subsection{Text-to-Image RNN}
+A Text-to-Image RNN was built to generate images based on the results of a given text-based equation. The first model created for this purpose contained one \emph{LSTM} layer in the encoder block and one \emph{Conv2DTranspose} layer in the decoder. After 30 epochs, this model produced blurry images that only roughly represented the shapes of the numbers in the original images. Two of the provided images are shown in the figure \ref{fig:rnn-1layer}. 
+        % \begin{figure}[h!] ## Figure 18
+        %     \centering
+        %     \includegraphics[width=0.6\linewidth]{Images/MNIST/model1layer_images4.png}
+        %     \caption{Two results of the text-to-image RNN containing one LSTM layer and one Convolutional 2D Transpose layer, compiled over 30 epochs.  "X\_text" presents the input. The true outcome image is represented by the image on the left. The predicted image is shown on the right. The generated images are blurry, however, the shapes of the true image and predicted image are similar.}
+        %     \label{fig:rnn-1layer}
+        % \end{figure}
+\begin{figure}[h!]
+    \centering
+        \begin{subfigure}[t]{0.31\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/MNIST/model1layer_images4.png}
+        \caption{Results of the Text-to-Image RNN with 1 LSTM layer (30 epochs).}
+        \label{fig:rnn-1layer}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/MNIST/2lstmlayers.png}
+        \caption{Results of the Text-to-Image RNN with 2 LSTM layers (30 epochs).}
+        \label{fig:rnn-2lstmlayer}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.31\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/MNIST/3lstmlayers.png}
+        \caption{Results of the Text-to-Image RNN with 3 LSTM layers (30 epochs).}
+        \label{fig:rnn-3lstmlayer}
+    \end{subfigure}
+    \caption{The results of the Text-to-Image RNN with varying structures, and the respective results are given below. The input is a text-based equation on the left, and the output is presented on the right. }
+    \label{fig:text2image-results-lstm}
+\end{figure}
+        
+To improve the output, another \emph{LSTM} layer was added, providing the images shown in figure \ref{fig:rnn-2lstmlayer}. These results are similar to the images provided by the model with one LSTM layer. Consequently, another LSTM layer has been added, shown in figure \ref{fig:rnn-3lstmlayer}. 
+An additional \emph{Conv2DTranspose} layer was added to the decoder block of the model with two \emph{LSTM} layers. This adjustment allowed the model to identify more features in the images and produce less blurry pictures.   \\
+This model was trained over 10, 30, and 50 epochs. The results are shown in figure \ref{fig:text2image-results-epochs}. Additional results are added to the appendix \ref{App:t2iresults}
+\begin{figure}[h!]
+    \centering
+    \begin{subfigure}[t]{0.3\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/MNIST/generated_imgs.png}
+        \caption{10 epochs.}
+        \label{fig:rnn-10epochs2layers}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.3\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/MNIST/30/no_binary/30epochs_generated_images_normal3.png}
+        \caption{30 epochs.}
+        \label{fig:rnn-30epochs2layers-rep1}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.3\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/MNIST/50/50epochs_generated_images_normal2.png}
+        \caption{50 epochs.}
+        \label{fig:rnn-50epochs1}
+    \end{subfigure}
+    \caption{The results of the Text-to-Image RNN with 2 Conv2DTranspose Layers, over varying epochs. The input is a text-based equation on the left, and the output is presented on the right. }
+    \label{fig:text2image-results-epochs}
+\end{figure}
+
+                    % \begin{figure}[h!]
+                    %     \centering
+                    %     \includegraphics[width=0.6\linewidth]{Images/MNIST/2lstmlayers.png}
+                    %     \caption{Two results of the text to image RNN containing one Convolutional 2D Transpose layer and two LSTM layers, and compiled over 30 epochs. The text-based equation that was given as an input is shown above the pictures, labeled as "X\_text". The true outcome image is represented by the image on the left. The predicted image is shown on the right. The generated images are blurry, however, the shapes of the true image and predicted image are similar.}
+                    %     \label{fig:rnn-2lstmlayer}
+                    % \end{figure}
+                    
+                    % \begin{figure}[h!]
+                    %     \centering
+                    %     \includegraphics[width=0.6\linewidth]{Images/MNIST/3lstmlayers.png}
+                    %     \caption{Two results of the text to image RNN containing one Convolutional 2D Transpose layer and three LSTM layers, and compiled over 30 epochs. The text-based equation that was given as an input is shown above the pictures, labeled as "X\_text". The true outcome image is represented by the image on the left. The predicted image is shown on the right. The generated images are similar to the outcomes shown in figures \ref{fig:rnn-1layer} and \ref{fig:rnn-2lstmlayer}.}
+                    %     \label{fig:rnn-3lstmlayer}
+                    % \end{figure}
+                    
+                    % \begin{figure}[h!]
+                    %     \centering
+                    %     \includegraphics[width=0.6\linewidth]{Images/MNIST/generated_imgs.png}
+                    %     \caption{Three results of the text to image RNN containing two Convolutional 2D Transpose layers, compiled over 10 epochs. The input of the model is given above the images, labeled as "X\_text". The true output images are presented in the images on the left. The predictions are shown in the images on the right. The model predicts the shapes of the outcomes accurately, however, the model leans towards a bias of the number 9.}
+                    %     \label{fig:rnn-10epochs2layers}
+                    % \end{figure}
+
+
+
+
+% \begin{figure}[h!] ## Figure 20
+%     \centering
+%     \includegraphics[width=0.6\linewidth]{Images/MNIST/30/no_binary/30epochs_generated_images_normal3.png}
+%     \caption{Images provided by the text-to-image RNN model with two Convolutional 2D Transpose layers, after 30 epochs. X\_text represents the input. The images on the left represent the true output, the generated images are on the right. The model generates correct shapes of the overall numbers, but is less accurate in the shapes for the digits 1 and 5.}
+%     \label{fig:rnn-30epochs2layers-rep1}
+% \end{figure}
+
+ 
+% \begin{figure}[h!] ## Figure 21
+%     \centering
+%     \includegraphics[width=0.6\linewidth]{Images/MNIST/50/50epochs_generated_images_normal2.png}
+%     \caption{Images corresponding to the text-to-image RNN model with two Convolutional 2D Transpose layers, compiled over 50 epochs. X\_text represents the input. The images on the left represent the true output, and on the right are the generated images. The output is sharper, but more misplaces pixels are present in vibrant shapes such as the 5. }
+%     \label{fig:rnn-50epochs1}
+% \end{figure}
+
+
+
+
+
+\section{Discussion}
+
+%you can change the subtitles to whatever is more suiting for task 1 cuz i have no idea
+\subsection{Generative Models }
+As shown by our ablation study, the hyperparameters that were best for CAE (1024 latent dimensions and 256 filters) were not necessarily the best for VAEs and GANs. Furthermore, higher latent dimensions and filters had much higher running times. Furthermore, the generational capacity of our models definitely impacted their capacities for interpolation and generation of new unique cat images. Furthermore, experimenting with the latent space in the interpolation section allowed us to understand more about how the selection of two parents (or points) and hopping between them can impact the new images generated and helped us understand the latent space more. While we only experimented with one type of interpolation, it would be interesting to see if other existing methods could generate more varied cat images. 
+
+\subsection{Text-to-Text RNN}
+The results shown in figures \ref{fig:text2text-trainingacc} and \ref{fig:text2text-validationacc} suggest that the model performs better on larger training sets. This could be due to the fact that with only 10\% of the dataset the model sees fewer examples during the training, which limits its ability to understand the patterns in the data. This makes it harder for the model to generalize well to new queries. On the other hand, 50\% of the dataset provides enough variety for the model to learn the underlying principles of addition and subtraction, while also having enough examples to train effectively without overfitting. The model that was trained on 75\% of the dataset, on the other hand, seems to be more instable by giving a wider variety of validation accuracy. Therefore, the training data between the 50\% and 75\% would be most reliable. 
+\\
+Comparing the different outcomes given by the four models, it can be noted that the predictions become more accurate when the model is trained on a larger training set, and longer epochs. The predictions provided by the 10\% training set model after only 10 epochs, seems to have a bias to the number 11. Due to the small dataset that was used for training combined with the short learning time, it could be possible that the model did not learn to generalize the arithmetic equations and predicts 11 potentially due to its position in the output vocabulary. Tokens that are positioned first in the vocabulary can have a slight numerical bias, causing the model to settle on this one when the probabilities in the output distribution are nearly equal. The model seems to perform better in predicting higher outcomes, such as 69+51. 
+\\
+Because of the biased results in the first trained model, a larger number of epochs were used. The predicted outcomes after 50 epochs are nearer to the true answer of the equations. There seems to be no bias anymore toward a certain number, and the predictions are only a little bit off.
+\\
+When comparing the predicted outcomes across all the trained models, a few key patterns emerge. By evaluating each digit in the predictions separately and comparing them with the corresponding digits in the true outcomes, some interesting trends can be observed. Models trained on 10\% and 25\% of the dataset tend to make less accurate predictions for the digits representing the units place. In these cases, predictions for the digits in the tens place are often close to the true values, usually differing by at most one. Predictions for the hundreds place are mostly accurate.\\
+Models trained on larger portions of the dataset exhibit a similar trend for the tens and hundreds places, maintaining their accuracy. However, the predictions for the units place improve significantly, with these digits being closer to the true values. This indicates that as the model is trained on a larger dataset, its overall accuracy improves, particularly in predicting the units digit, which is typically more sensitive to subtle variations in the data.\\
+This behavior can be explained by the sequential process of the RNN model, as the RNN does not predict the entire number as a single unit but generates each digit in the result separately. With larger training sets, the model appears to have learned to generalize better across the entire prediction, resulting in more accurate predictions that closely align with the true outcome as a whole.
+Interestingly, in all cases, the model performs best when calculating equations that result in 0, likely because it only needs to predict one unit.
+
+\subsection{Image-to-Text RNN}
+According to the aforementioned results, the image-to-text RNN accuracy does not exceed 40\%. This is likely due to the feature extraction happening in the encoder block of the network. The RNN needs to extract enough features from the image input to recognize each digit in the equation. Since the digits in the equations are based on handwritten numbers, the model needs to interpret every digit separately and correlate this to the equation outcome. This task is more complex than recognizing numbers in an equation received as text input. Additionally, the variability in handwritten styles introduces noise, making feature extraction harder. The ConvLSTM layers in the encoder must capture both spatial features and temporal relationships, adding computational complexity. Unlike text-based queries, image inputs can lose detail during preprocessing, further impacting performance. These factors combined explain why the image-to-text RNN performs less well compared to text-to-text or text-to-image RNNs.
+
+\subsection{Text-to-Image RNN}
+Interestingly, the text-to-image model with one LSTM layer predicts the shapes of the outcomes quite accurately. For instance, when the result should be negative, the model generates a negative number, and when the outcome contains two digits, it produces an image with two digits. However, the model seems to be biased towards the number \emph{9}, often showing a shape that looks like the number \emph{9} instead. The similar behavior is noticeable in the performance of the RNN with two and three LSTM layers trained on 30 epochs. \\ 
+The model with two Convolutional 2D Transpose layers in the decoder block provided similar results after 10 epochs, struggling to differentiate \emph{9} and \emph{1}. Digits with more vibrant shapes, are quickly predicted as the number 9. The model therefore lacks to extract enough features in the images, and prioritizes the number 9. Perhaps the training data includes more images with the number 9 in it, being more biased to both numbers. \\
+% More images with examples that show this are provided in the Appendix (figures \ref{fig:rnn-30epochs2layers-rep6}, \ref{fig:rnn-30epochs2layers-rep8}, figure \ref{fig:rnn-30epochs2layers-rep23}).
+After 30 epochs, the model generates images that are more similar to the original images. It is less biased towards number \emph{9}, and it generates number \emph{5} more accurately. However, the model still seems to struggle to differentiate numbers, such as \emph{8}, \emph{6}, and \emph{9}, and the digits \emph{2} with a \emph{3}. This could be due to the similar shapes of these digits. Moreover, the model sometimes lacks to represent the number \emph{1} accurately (see figure \ref{fig:rnn-30epochs2layers-rep1}), whereas after 10 epochs this number seemed to be more accurately generated. It could be that after 10 epochs, the model starts to learn more complex patterns, which reduces the ability to generate the simpler shapes such as 1 and 0. All the provided images are still blurred.
+
+%\ref{fig:rnn-50epochs2}, \ref{fig:rnn-50epochs3}, \ref{fig:rnn-50epochs4}
+After 50 epochs, the model generates images that are similar to the original images and is able to guess the shapes more accurately (see figures \ref{fig:rnn-50epochs1}). Digits with more vibrant shapes, such as \emph{5} and \emph{6} seem to have more rough pixels in the provided images. 
+%To tackle this problem, an additional function was added to transfer the arrays with the grayscale information of the images into binary coded images. Similar to the results after 30 epochs, the model seems to struggle more with the simpler shapes. Giving more blurred stripes that are present in the numbers \emph{1}, \emph{4} (see figures \ref{fig:rnn-50epochs2}, \ref{fig:rnn-50epochs4}). Each value that is greater than \emph{0.4} is translated to \emph{1} and everything smaller becomes \emph{0}. This also deals with the blurriness of the generated images. 
+%These results are shown in figures ....
+
+Overall, the text to image RNN model performs better after being compiled on more epochs, giving more accurate and sharper images. However, this reduces the accuracy on the simpler shapes such as simple stripes that resemble a \emph{1} or that are present in the number \emph{4}. Adding more layers improves the sharpness of the generated images, as it enhances the feature extraction of the model.  
+
+\section{Conclusion}
+% mention the difference in performance between VAE and GAN. Compare the latent in both, VAE is supposed to be better because it uses probabilistic 
+
+%conclude which RNN model works best
+Our implementations of Generative Models allowed us to understand the vary different hyperparameters to see what works best for each model. However, we quickly saw that Variational Auto-Encoders had clearer cat images in their generation with lesser noise and more identifiable features from the get-go unlike Generative Adversarial Networks which initially struggled to generate cat-like images. With interpolation, the VAE seemed to vary more seemlessly between two points but with the GAN these differences were negligible and could easily be confused for interfering noise. \\
+When comparing the performance of the three implemented RNNs, the text-to-image model gives the most accurate results. The images it provides after 50 epochs show the correct answer to the equation, and are still readable. However, the output needs human intelligence to interpret the results and to recognize the outcome the image represents. Since the quality of the images still need to be improved, the model lacks in clarity of the output. The text-to-text RNN on the other hand, provides clearer results but more wrong answers. These outcomes require less human interpretation. It can be concluded that the text-to-image RNN performs best in generating answers to the equations, but the text-to-text RNN performs better at giving clearer answers even though they are incorrect in some cases. Moreover, it can be concluded that the image-to-text model performs the worst, as it needs to extract features from a figure before recognizing the equation.
+
+
+
+
+\clearpage
+\bibliography{Report/references}
+\bibliographystyle{Report/reference_style}
+\clearpage
+\onecolumn
+
+
+\begin{appendix}
+\section{Appendix}
+\subsection{Convolutional Auto-Encoders - FACE Dataset}
+The below figure (Figure \ref{fig:faces}) shows the initial runs of the Convolutional Auto-encoder on the FACES dataset. 
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.45\linewidth]{Images/reconstructed-1.png}
+    \includegraphics[width=0.45\linewidth]{Images/reconstructed-50.png}  
+    \caption{Implementation of Convolutional Auto-Encoders on the FACES dataset}
+    \label{fig:faces}
+\end{figure}
+\medskip
+% \subsection{Convolutional Auto-Encoders: Hyper-parameter Tuning} \label{Section:CAE-hyperparameters-cats}
+
+\subsection{Variational Auto-Encoders} \label{Section:VAE-hyperparameters-cats}
+The hyperparameters discussed in Table \ref{table:hyperparameter-tuning-vae} produced image results at every epoch. The images are added here, to consider the brevity of the report. 
+\subsubsection{Batch size = 32}
+\par{\textbf{Latent Dimensions - 32, Filters - 32 :}} \\~\\Figure \ref{fig:l32_f32_b32-vae} shows the results of the variational auto-encoder at the first and the last epoch.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.45\linewidth]{Images/VAE/vae-cat-images/batchsize_32/l32_f32_b32_e0.png}
+    \includegraphics[width=0.46\linewidth]{Images/VAE/vae-cat-images/batchsize_32/l32_f32_b32_e49.png}  
+    \caption{Implementation of Variational Auto-Encoders using a latent dimension of 512 and 128 filters and a batch size of 32 on the Cat dataset after the first epoch and at the end (50 epochs). The second image shows more details for a couple of the images, but is largely blurry and undefined.}
+    \label{fig:l32_f32_b32-vae}
+\end{figure}
+
+\par{\textbf{Latent Dimensions - 64, Filters - 64 :}} \\~\\Figure \ref{fig:l64_f64_b32-vae} shows the results of the variational auto-encoder at the first and the last epoch.
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.45\linewidth]{Images/VAE/vae-cat-images/batchsize_32/l64_f64_b32_e0.png}
+    \includegraphics[width=0.46\linewidth]{Images/VAE/vae-cat-images/batchsize_32/l64_f64_b32_e49.png}  
+    \caption{Implementation of Variational Auto-Encoders using a latent dimension of 64 and 64 filters and a batch size of 32 on the Cat dataset after the first epoch and at the end (50 epochs).  The final image shows some features, but are still blurry and not well defined. }
+    \label{fig:l64_f64_b32-vae}
+\end{figure}
+
+\par{\textbf{Latent Dimensions - 128, Filters - 128 :}} \\~\\Figure \ref{fig:l128_f128_b32-vae} shows the results of the variational auto-encoder at the first and the last epoch.
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.45\linewidth]{Images/VAE/vae-cat-images/batchsize_32/l128_f128_b32_e0.png}
+    \includegraphics[width=0.46\linewidth]{Images/VAE/vae-cat-images/batchsize_32/l128_f128_b32_e49.png}  
+    \caption{Implementation of Variational Auto-Encoders using a latent dimension of 128 and 128 filters and a batch size of 32 on the Cat dataset after the first epoch and at the end (50 epochs). Unlike the other images, the end result of this setting did not produce any significant images. All of them were indistinguishable and did not have any features}
+    \label{fig:l128_f128_b32-vae}
+\end{figure}
+
+\par{\textbf{Latent Dimensions - 512, Filters - 128 :}}\\~\\Figure \ref{fig:l512_f128_b32-vae} shows the results of the variational auto-encoder at the first and the last epoch.
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.45\linewidth]{Images/VAE/vae-cat-images/batchsize_32/l512_f128_b32_e0.png}
+    \includegraphics[width=0.46\linewidth]{Images/VAE/vae-cat-images/batchsize_32/l512_f128_b32_e49.png}  
+    \caption{Implementation of Variational Auto-Encoders using a latent dimension of 512 and 128 filters and a batch size of 32 on the Cat dataset after the first epoch and at the end (50 epochs). Similar to the previous image, a higher value did not capture the features efficiently and produced poor images}
+    \label{fig:l512_f128_b32-vae}
+\end{figure}
+
+\par{\textbf{Latent Dimensions - 1024, Filters - 256 :}}\\~\\Figure \ref{fig:l1024_f256_b32-vae} shows the results of the variational auto-encoder at the first and the last epoch.
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.45\linewidth]{Images/VAE/vae-cat-images/batchsize_32/l1024_f256_b32_e0.png}
+    \includegraphics[width=0.46\linewidth]{Images/VAE/vae-cat-images/batchsize_32/l1024_f256_b32_e39.png}  
+    \caption{Implementation of Variational Auto-Encoders using a latent dimension of 1024 and 256 filters and a batch size of 32 on the Cat dataset after the first epoch and at the end (40 epochs). The output was truncated due to extremely slow runtime. }
+    \label{fig:l1024_f256_b32-vae}
+\end{figure}
+
+\subsubsection{Batch size = 8}
+\par{\textbf{Latent Dimensions - 32, Filters - 32 :}}\\~\\Figure \ref{fig:l32_f32_b8-vae} shows the results of the variational auto-encoder at the first and the last epoch.
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.45\linewidth]{Images/VAE/vae-cat-images/batchsize_8/l32_f32_b8_e0.png}
+    \includegraphics[width=0.46\linewidth]{Images/VAE/vae-cat-images/batchsize_8/l32_f32_b8_e49.png}  
+    \caption{Implementation of Variational Auto-Encoders using a latent dimension of 32 and 32 filters and a batch size of 8 on the Cat dataset after the first epoch and at the end (50 epochs). The second image shows more details and contains a lot of features. }
+    \label{fig:l32_f32_b8-vae}
+\end{figure}
+\par{\textbf{Latent Dimensions - 64, Filters - 64 :}}\\~\\Figure \ref{fig:l64_f64_b8-vae} shows the results of the variational auto-encoder at the first and the last epoch.
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.45\linewidth]{Images/VAE/vae-cat-images/batchsize_8/reconstructed_0_ld64_nm_64.png}
+    \includegraphics[width=0.46\linewidth]{Images/VAE/vae-cat-images/batchsize_8/reconstructed_49_ld64_nm_64.png}  
+    \caption{Implementation of Variational Auto-Encoders using a latent dimension of 64 and 64 filters and a batch size of 8 on the Cat dataset after the first epoch and at the end (50 epochs). The second image shows some details and contains a few features (although not as much as Figure \ref{fig:l64_f64_b8-vae}}
+    \label{fig:l64_f64_b8-vae}
+\end{figure}
+\par{\textbf{Latent Dimensions - 128, Filters - 128 :}}\\~\\Figure \ref{fig:l128_f128_b8-vae} shows the results of the variational auto-encoder at the first and the last epoch.
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.45\linewidth]{Images/VAE/vae-cat-images/batchsize_8/l128_f128_b8_e0.png}
+    \includegraphics[width=0.46\linewidth]{Images/VAE/vae-cat-images/batchsize_8/l128_f128_b8_e49.png}
+    \caption{Implementation of Variational Auto-Encoders using a latent dimension of 128 and 128 filters and a batch size of 8 on the Cat dataset after the first epoch and at the end (50 epochs). Similar to Figure \ref{fig:l128_f128_b32-vae}, a higher latent dimension and filter count does not help with capturing the complexities and features fo the dataset.}
+    \label{fig:l128_f128_b8-vae}
+\end{figure}
+\subsection{Text-to-Text RNN Results}
+
+\subsubsection{Measurement of Losses}
+Figure \ref{fig:loss-comparison-text2text} shows the training and validation loss of the Text-to-Text RNN Model when the percentage of data split for the training and validation is varied. 
+\begin{figure}[!h]
+    \centering
+    \begin{subfigure}[b]{0.45\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/2a_splits/training_loss.png}
+        \caption{Training loss of the Model}
+        \label{fig:training-loss-splits}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.45\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/2a_splits/validation_loss.png}
+        \caption{Validation loss of the Model}
+        \label{fig:validation-loss-split}
+    \end{subfigure}
+    \caption{Performance of the Text-to-Text RNN Model when the ratio of splits is varied between the training and test set. The x-axis represents the epochs (50 in this case), and the y-axis corresponds to the training and validation loss of the model}
+    \label{fig:loss-comparison-text2text}
+\end{figure}
+
+\subsubsection{Correctly Classified Data}
+\begin{table}[h!]
+\centering
+\begin{tabular}{lll}
+\hline
+X\_text & True & Predicted \\   \hline
+82-43   & 39   & 39        \\
+20+29   & 49  & 49        \\
+21-54   & -33   & -33        \\
+13+56    & 69   & 69       \\
+33-43   & -10  & -10      \\
+95-36   & 59    & 59       \\
+20+93   & 113    & 113        \\
+59-82   & -23  & -23       \\
+31+8   & 39   & 39       \\
+76-7   & 69   & 69        \\   \hline
+\end{tabular}
+\caption{10 correctly classified instances of the text-to-text RNN model after 50 epochs, that was run on a dataset that was split into 25\% training data and 75\% test data. }
+\label{table:correct-classified-t2t}
+\end{table}
+
+\subsubsection{Misclassified Data}
+Table \ref{table:split10-10epochs} shows the true and predicted values of the Text-to-Text RNN model after 10 epochs. 
+\begin{table}[h!]
+\centering
+\begin{tabular}{lll}
+\hline
+X\_text & True & Predicted \\   \hline
+53+25   & 78   & 11        \\
+10-20   & -10  & -2        \\
+43+34   & 77   & 11        \\
+5+57    & 62   & 11        \\
+69+51   & 120  & 138       \\
+39-39   & 0    & -1        \\
+96-96   & 0    & 11        \\
+83+98   & 181  & 158       \\
+26+26   & 52   & 11        \\
+40+47   & 87   & 11        \\   \hline
+\end{tabular}
+\caption{10 instances of the text-to-text RNN model after 10 epochs, that was run on a dataset that was split into 10\% training data and 90\% test data. According to there seems to be a high bias towards the output of 11.}
+\label{table:split10-10epochs}
+\end{table}
+
+\subsection{Text-to-Image RNN Results}\label{App:t2iresults}
+\subsubsection{Measurement of Losses}
+Figure \ref{fig:loss-comparison-text2image-batchnormalization} shows the training and validation loss of the model when batch normalization is toggled. 
+\begin{figure}[h!]
+    \centering
+    \begin{subfigure}[b]{0.45\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/2b_ImagetoText/BatchNormalization_TrainingLoss.png}
+        \caption{Training loss of the Model}
+        \label{fig:training-loss-bn-t2i}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.45\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/2b_ImagetoText/BatchNormalization_ValidationLoss.png}
+        \caption{Validation loss of the Model}
+        \label{fig:validation-loss-bn-t2i}
+    \end{subfigure}
+    \caption{Performance of the Text-to-Image RNN Model when batch normalization is varied. The x-axis represents the epochs (10 in this case), and the y-axis corresponds to the training and validation loss of the model}
+    \label{fig:loss-comparison-text2image-batchnormalization}
+\end{figure}
+Figure \ref{fig:loss-comparison-text2image-learningrate} shows the training and validation loss of the model when learning rate is varied. 
+\begin{figure}[h!]
+    \centering
+    \begin{subfigure}[b]{0.45\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/2b_ImagetoText/LR_TrainingLoss.png}
+        \caption{Training loss of the Model}
+        \label{fig:training-loss-lr-t2i}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.45\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Images/2b_ImagetoText/LR_ValidationLoss.png}
+        \caption{Validation loss of the Model}
+        \label{fig:validation-loss-lr-t2i}
+    \end{subfigure}
+    \caption{Performance of the Text-to-Image RNN Model when the learning rate is varied. The x-axis represents the epochs (10 in this case), and the y-axis corresponds to the training and validation loss of the model}
+    \label{fig:loss-comparison-text2image-learningrate}
+\end{figure}
+\\~\\
+\subsubsection{Misclassified Data}
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.6\linewidth]{Images/MNIST/30/no_binary/30epochs_generated_images_normal.png}
+    \caption{Images provided by the text-to-image RNN model with two Convolutional 2D Transpose layers, after 30 epochs. The input is a text-based equation and is presented above the images representing its outcome. The original output are shown in the images on the left, the generated images are on the right. The model guesses the shapes correctly, but struggles with the digit 3.}
+    \label{fig:rnn-30epochs2layers-rep6}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.6\linewidth]{Images/MNIST/30/no_binary/30epochs_generated_images_normal4.png}
+    \caption{Images provided by the text-to-image RNN model with two Convolutional 2D Transpose layers, after 30 epochs. The input is presented by "X\_text". The images on the left show the original output data, and images on the right the predicted. The model confuses the digits 8 and 9.}
+    \label{fig:rnn-30epochs2layers-rep8}
+\end{figure}
+
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.6\linewidth]{Images/MNIST/30/no_binary/30epochs_generated_images_normal5.png}
+    \caption{Images provided by the text-to-image RNN model with two Convolutional 2D Transpose layers, after 30 epochs. X\_text represents the input. The images on the left represent the true output, and on the right are the generated images. The model confuses the digit 2 and 3.}
+    \label{fig:rnn-30epochs2layers-rep23}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.6\linewidth]{Images/MNIST/50/50epochs_generated_images_normal3.png}
+    \caption{Images corresponding to the text-to-image RNN model with two Convolutional 2D Transpose layers, compiled over 50 epochs. X\_text represents the input. The images on the left represent the true output, and on the right are the generated images. The model guesses the correct outcome, but the tail of the 9 is fading more.}
+    \label{fig:rnn-50epochs2}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.6\linewidth]{Images/MNIST/50/50epochs_generated_images_normal4.png}
+    \caption{Images corresponding to the text-to-image RNN model with two Convolutional 2D Transpose layers, compiled over 50 epochs. X\_text represents the input. The images on the left represent the true output, and on the right are the generated images. The model gives the correct outcome of the equations, but struggles more with the shape of the number 6.}
+    \label{fig:rnn-50epochs3}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.6\linewidth]{Images/MNIST/50/50epochs_generated_images_normal5.png}
+    \caption{Images corresponding to the text-to-image RNN model with two Convolutional 2D Transpose layers, compiled over 50 epochs. X\_text represents the input. The images on the left represent the true output, and on the right are the generated images. The correct outcomes are given, but the simple lines in the number 4 are faded away.}
+    \label{fig:rnn-50epochs4}
+\end{figure}
+
+
+\end{appendix}
+\end{document}
+
